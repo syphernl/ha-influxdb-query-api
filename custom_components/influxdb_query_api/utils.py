@@ -5,6 +5,23 @@ import re
 from typing import Dict, Any, List, Optional, Tuple
 
 
+EVERY_PATTERN = re.compile(r'^\d+(ms|s|m|h|d|w|mo|y)$')
+AGGREGATES = ("mean", "min", "max")
+
+
+def validate_aggregation(every: Optional[str], fn: str) -> Tuple[Optional[str], str]:
+    """Validate the optional aggregateWindow parameters.
+
+    Both are pasted into the query, so only a plain duration and a fixed set of
+    function names pass.
+    """
+    if every is not None and not EVERY_PATTERN.match(every):
+        raise ValueError(f"Invalid every duration: {every!r}")
+    if fn not in AGGREGATES:
+        raise ValueError(f"Invalid fn: {fn!r}, expected one of {', '.join(AGGREGATES)}")
+    return every, fn
+
+
 class SecurityValidator:
     """
     Security utility class for input validation and sanitization.

@@ -33,9 +33,11 @@ class InfluxDBQueryView(http.HomeAssistantView):
     async def get(self, request, entity_id):
         start = request.query.get("start", "-1h")
         end = request.query.get("end", "now()")
+        every = request.query.get("every")
+        fn = request.query.get("fn", "mean")
 
         try:
-            data = await run_flux_query(self.conf, entity_id, start, end)
+            data = await run_flux_query(self.conf, entity_id, start, end, every, fn)
         except ValueError as err:
             # Bad input from the caller: 400 with the reason, not a 500.
             return self.json_message(str(err), HTTPStatus.BAD_REQUEST)

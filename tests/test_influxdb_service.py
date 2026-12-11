@@ -166,9 +166,34 @@ class TestInfluxDBService:
 
         expected = '''from(bucket: "homeassistant")
     |> range(start: -1h, stop: now())
-    |> filter(fn: (r) => r["domain"] == "sensor" and r["entity_id"] == "temperature" and r["_field"] == "value")'''
+    |> filter(fn: (r) => r["domain"] == "sensor" and r["entity_id"] == "temperature" and r["_field"] == "value")
+    |> limit(n: 20001)'''
 
         assert query == expected
+
+    def test_build_safe_query_with_aggregation(self):
+        """every adds an aggregateWindow before the cap."""
+        query = _build_safe_query("homeassistant", "sensor", "temperature", "-30d", "now()", "1h", "max")
+        assert query.endswith(
+            "|> aggregateWindow(every: 1h, fn: max, createEmpty: false)\n    |> limit(n: 20001)")
+
+    @pytest.mark.asyncio
+    async def test_run_flux_query_rejects_bad_aggregation(self, config):
+        """every and fn are pasted into the query, so only safe values pass."""
+        with pytest.raises(ValueError, match="Invalid every"):
+            await run_flux_query(config, 'sensor.temperature', '-1h', 'now()', '1h) |> drop(', 'mean')
+        with pytest.raises(ValueError, match="Invalid fn"):
+            await run_flux_query(config, 'sensor.temperature', '-1h', 'now()', '1h', 'sum')
+
+    @patch('custom_components.influxdb_query_api.influxdb_service.get_connection_manager')
+    @pytest.mark.asyncio
+    async def test_run_flux_query_over_the_cap(self, mock_get_manager, config):
+        """More rows than MAX_POINTS is refused, asking for a larger every."""
+        manager = Mock()
+        manager.execute_query = AsyncMock(return_value=[{"time": "t", "value": 1}] * 20001)
+        mock_get_manager.return_value = manager
+        with pytest.raises(ValueError, match="pass a larger every"):
+            await run_flux_query(config, 'sensor.temperature', '-1y', 'now()')
 
     @patch('custom_components.influxdb_query_api.influxdb_service.SecurityValidator')
     def test_build_safe_query_injection_detected(self, mock_validator):
