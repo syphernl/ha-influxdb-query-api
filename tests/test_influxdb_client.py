@@ -67,6 +67,13 @@ class TestInfluxDBConnectionManager:
         assert client == mock_client
 
     @patch('custom_components.influxdb_query_api.influxdb_client.InfluxDBClient')
+    def test_create_client_uses_url_from_config_entry(self, mock_client_class, config):
+        """A UI config entry gives a full url; it wins over host/port."""
+        manager = InfluxDBConnectionManager({**config, "url": "https://influx.lan:8443"})
+        manager._create_client()
+        assert mock_client_class.call_args.kwargs["url"] == "https://influx.lan:8443"
+
+    @patch('custom_components.influxdb_query_api.influxdb_client.InfluxDBClient')
     def test_initialize_pool_success(self, mock_client_class, manager):
         """Test successful pool initialization."""
         mock_clients = []

@@ -12,10 +12,16 @@ CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType):
-    if INFLUXDB_CONF_DOMAIN not in config:
+    # InfluxDB set up in the UI keeps url/token/org/bucket in its config entry;
+    # the YAML block then only holds include/tags, or is missing.
+    entries = hass.config_entries.async_entries(INFLUXDB_CONF_DOMAIN)
+    if entries:
+        conf = {**config.get(INFLUXDB_CONF_DOMAIN, {}), **entries[0].data}
+    elif INFLUXDB_CONF_DOMAIN in config:
+        conf = config[INFLUXDB_CONF_DOMAIN]
+    else:
         return False
 
-    conf = config[INFLUXDB_CONF_DOMAIN]
     hass.http.register_view(InfluxDBQueryView(conf))
     return True
 

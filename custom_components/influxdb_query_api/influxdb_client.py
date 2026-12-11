@@ -58,7 +58,8 @@ class InfluxDBConnectionManager:
     def _create_client(self) -> InfluxDBClient:
         """Create a new InfluxDB client with current configuration."""
         protocol = "https" if self.enable_ssl else "http"
-        url = f"{protocol}://{self.host}:{self.port}"
+        # A UI config entry has a full url instead of host/port/ssl.
+        url = self.config.get("url") or f"{protocol}://{self.host}:{self.port}"
 
         client = InfluxDBClient(
             url=url,
