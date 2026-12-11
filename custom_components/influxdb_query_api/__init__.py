@@ -1,3 +1,5 @@
+from http import HTTPStatus
+
 import homeassistant.helpers.config_validation as cv
 from homeassistant.components import http
 from homeassistant.core import HomeAssistant
@@ -32,5 +34,9 @@ class InfluxDBQueryView(http.HomeAssistantView):
         start = request.query.get("start", "-1h")
         end = request.query.get("end", "now()")
 
-        data = await run_flux_query(self.conf, entity_id, start, end)
+        try:
+            data = await run_flux_query(self.conf, entity_id, start, end)
+        except ValueError as err:
+            # Bad input from the caller: 400 with the reason, not a 500.
+            return self.json_message(str(err), HTTPStatus.BAD_REQUEST)
         return self.json(data)

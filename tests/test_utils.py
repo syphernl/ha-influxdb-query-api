@@ -164,8 +164,20 @@ class TestSecurityValidator:
         ]
 
         for dangerous_input in dangerous_inputs:
-            with pytest.raises(ValueError, match="Potentially dangerous pattern"):
+            with pytest.raises(ValueError, match="Invalid time expression"):
                 SecurityValidator.validate_time_range(dangerous_input, "now()")
+
+    def test_validate_time_range_rejects_a_second_query(self):
+        """A start that closes range() and opens another from() must not pass."""
+        start = '-1h) |> yield(name: "a")\nfrom (bucket: "_monitoring") |> range(start: -1h'
+        with pytest.raises(ValueError, match="Invalid time expression"):
+            SecurityValidator.validate_time_range(start, "now()")
+
+    def test_validate_time_range_accepts_offsets_and_fractions(self):
+        """RFC3339 with an offset or fractional seconds is a valid range() bound."""
+        start, stop = SecurityValidator.validate_time_range(
+            "2025-01-10T00:00:00.5+01:00", "-30d")
+        assert (start, stop) == ("2025-01-10T00:00:00.5+01:00", "-30d")
 
     def test_validate_query_parameters_valid_cases(self):
         """Test validation of complete parameter sets."""

@@ -18,6 +18,11 @@ class SecurityValidator:
     DOMAIN_PATTERN = re.compile(r'^[a-zA-Z0-9_]+$')
     ENTITY_PATTERN = re.compile(r'^[a-zA-Z0-9_]+$')
     BUCKET_PATTERN = re.compile(r'^[a-zA-Z0-9_-]+$')
+    # The only shapes range() needs: now(), a relative duration, or an RFC3339 time.
+    TIME_PATTERN = re.compile(
+        r'^(now\(\)|-?\d+(ns|us|ms|s|m|h|d|w|mo|y)'
+        r'|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2}))$'
+    )
 
     # Dangerous patterns that should never appear in user input
     DANGEROUS_PATTERNS = [
@@ -192,20 +197,11 @@ class SecurityValidator:
         if not isinstance(range_start, str) or not isinstance(range_stop, str):
             raise ValueError("Time range parameters must be strings")
 
-        # Check for dangerous patterns
+        # Allowlist, not blocklist: these values are pasted into the Flux query as-is,
+        # and a blocklist misses spellings such as `from (bucket: ...)` with a space.
         for param in [range_start, range_stop]:
-            param_lower = param.lower()
-
-            # Check for obvious injection attempts
-            dangerous_keywords = [
-                'import', 'from(', 'buckets(', 'drop(', 'delete(',
-                'org(', 'token(', 'exec(', 'eval(', 'system(',
-                'javascript:', 'data:', 'vbscript:', 'file:', 'ftp:', 'http:', 'https:'
-            ]
-
-            for keyword in dangerous_keywords:
-                if keyword in param_lower:
-                    raise ValueError(f"Potentially dangerous pattern detected in time range: {keyword}")
+            if not cls.TIME_PATTERN.match(param):
+                raise ValueError(f"Invalid time expression: {param!r}")
 
         return range_start, range_stop
 
